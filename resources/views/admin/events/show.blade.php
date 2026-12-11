@@ -13,6 +13,7 @@
         <h1 class="page-title mt-1">{{ $event->name }} <span class="badge {{ $event->statusBadgeClass() }} align-middle fs-6">{{ $event->statusLabel() }}</span></h1>
         <div class="text-muted small">
             {{ $event->code }} · {{ $event->location }} · {{ $event->start_date->format('d/m/Y') }} – {{ $event->end_date->format('d/m/Y') }} · PJ: {{ $event->person_in_charge }}
+            @if ($event->hasMarkup()) · <span class="badge text-bg-warning">Up harga {{ $event->markupLabel() }}</span>@endif
         </div>
     </div>
     <div class="d-flex flex-wrap gap-2">
@@ -43,6 +44,14 @@
         @endif
     </div>
 </div>
+
+@if ($pendingSubmissions)
+    <div class="alert alert-info d-flex flex-wrap gap-2 align-items-center">
+        <i class="bi bi-hourglass-split"></i>
+        <div class="me-auto"><strong>{{ $pendingSubmissions }} pengajuan</strong> produk/stok dari kasir tenant menunggu validasi.</div>
+        <a href="{{ route('admin.submissions.index', ['event' => $event->id]) }}" class="btn btn-sm btn-info">Validasi</a>
+    </div>
+@endif
 
 @if ($blockers)
     <div class="alert alert-warning d-flex gap-2">
@@ -77,7 +86,7 @@
             </div>
 
             @if ($editable)
-                <div class="collapse {{ $event->eventProducts->isEmpty() || $errors->hasAny(['product_id', 'selling_price', 'opening_stock']) ? 'show' : '' }} border-bottom" id="allocateForm">
+                <div class="collapse {{ $event->eventProducts->isEmpty() || $errors->hasAny(['product_id', 'base_price', 'opening_stock']) ? 'show' : '' }} border-bottom" id="allocateForm">
                     <form method="post" action="{{ route('admin.event-products.store', $event) }}" class="row g-2 p-3 align-items-end">
                         @csrf
                         <div class="col-12 col-md-4">
@@ -91,8 +100,9 @@
                             <div class="form-text"><a href="{{ route('admin.products.create') }}">Produk baru?</a></div>
                         </div>
                         <div class="col-6 col-md-3">
-                            <label class="form-label small" for="selling_price">Harga jual (Rp)</label>
-                            <input class="form-control" type="number" inputmode="numeric" min="0" step="1" id="selling_price" name="selling_price" value="{{ old('selling_price') }}" required>
+                            <label class="form-label small" for="base_price">{{ $event->hasMarkup() ? 'Harga dasar (Rp)' : 'Harga jual (Rp)' }}</label>
+                            <input class="form-control" type="number" inputmode="numeric" min="0" step="1" id="base_price" name="base_price" value="{{ old('base_price') }}" required>
+                            @if ($event->hasMarkup())<div class="form-text">Di kasir +{{ $event->markupLabel() }}</div>@endif
                         </div>
                         <div class="col-6 col-md-2">
                             <label class="form-label small" for="opening_stock">Stok awal</label>
@@ -126,7 +136,10 @@
                                     @unless ($ep->is_active) · <span class="badge text-bg-secondary">Tidak dijual</span> @endunless
                                 </div>
                             </td>
-                            <td class="text-end num text-nowrap">{{ rupiah($ep->selling_price) }}</td>
+                            <td class="text-end num text-nowrap">
+                                {{ rupiah($ep->selling_price) }}
+                                @if ($ep->base_price !== $ep->selling_price)<div class="small text-muted" title="Harga dasar (hak pemilik)">dasar {{ rupiah($ep->base_price) }}</div>@endif
+                            </td>
                             <td class="text-end num">{{ $s['opening'] }}</td>
                             <td class="text-end num">{{ $s['in'] }}</td>
                             <td class="text-end num">{{ $s['sold'] }}</td>
@@ -144,7 +157,7 @@
                                             data-stock="{{ $ep->current_stock }}" title="Stok masuk/keluar"><i class="bi bi-arrow-down-up"></i><span class="visually-hidden">Stok</span></button>
                                     <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editModal"
                                             data-action="{{ route('admin.event-products.update', [$event, $ep]) }}" data-name="{{ $ep->product->name }}"
-                                            data-price="{{ $ep->selling_price }}" data-min="{{ $ep->min_stock }}" data-opening="{{ $ep->opening_stock }}"
+                                            data-price="{{ $ep->base_price }}" data-min="{{ $ep->min_stock }}" data-opening="{{ $ep->opening_stock }}"
                                             data-active="{{ $ep->is_active ? 1 : 0 }}" title="Ubah"><i class="bi bi-pencil"></i><span class="visually-hidden">Ubah</span></button>
                                 @endif
                                 <a class="btn btn-sm btn-outline-secondary" href="{{ route('admin.event-products.history', [$event, $ep]) }}" title="Riwayat stok"><i class="bi bi-clock-history"></i><span class="visually-hidden">Riwayat</span></a>
@@ -170,7 +183,8 @@
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="cashiers[]" value="{{ $c->id }}" id="cashier{{ $c->id }}"
                                        @checked($event->cashiers->contains($c))>
-                                <label class="form-check-label" for="cashier{{ $c->id }}">{{ $c->name }} <span class="text-muted small">({{ $c->username }})</span></label>
+                                <label class="form-check-label" for="cashier{{ $c->id }}">{{ $c->name }} <span class="text-muted small">({{ $c->username }})</span>
+                                    <span class="d-block small {{ $c->tenant ? 'text-info-emphasis' : 'text-muted' }}">{{ $c->tenant ? 'Kasir tenant: '.$c->tenant->name : 'Kasir umum' }}</span></label>
                             </div>
                         @empty
                             <p class="text-muted small mb-2">Belum ada akun kasir aktif. <a href="{{ route('admin.users.create') }}">Tambah kasir</a>.</p>
@@ -181,7 +195,7 @@
                     </form>
                 @else
                     <ul class="mb-0 ps-3">
-                        @foreach ($event->cashiers as $c)<li>{{ $c->name }}</li>@endforeach
+                        @foreach ($event->cashiers as $c)<li>{{ $c->name }} <span class="small text-muted">· {{ $c->roleLabel() }}</span></li>@endforeach
                     </ul>
                 @endif
                 <p class="small text-muted mt-2 mb-0">Administrator dapat berjualan di semua kegiatan aktif.</p>
@@ -242,8 +256,9 @@
             </div>
             <div class="modal-body">
                 <div class="mb-3">
-                    <label class="form-label" for="edPrice">Harga jual (Rp)</label>
-                    <input class="form-control" type="number" inputmode="numeric" min="0" step="1" name="selling_price" id="edPrice" required>
+                    <label class="form-label" for="edPrice">{{ $event->hasMarkup() ? 'Harga dasar (Rp)' : 'Harga jual (Rp)' }}</label>
+                    <input class="form-control" type="number" inputmode="numeric" min="0" step="1" name="base_price" id="edPrice" required>
+                    @if ($event->hasMarkup())<div class="form-text">Harga jual di kasir = harga dasar + up harga {{ $event->markupLabel() }}.</div>@endif
                     @if ($event->isActive())
                         <div class="form-text">Perubahan harga berlaku untuk transaksi berikutnya; transaksi lama tidak berubah.</div>
                     @endif

@@ -40,6 +40,19 @@
                     </div>
                 </div>
             </div>
+            <div class="mb-3" id="tenantField">
+                <label class="form-label" for="tenant_id">Jenis kasir</label>
+                <select class="form-select" id="tenant_id" name="tenant_id">
+                    <option value="">Kasir umum (super kasir) — menjual semua produk</option>
+                    @foreach ($tenants as $t)
+                        <option value="{{ $t->id }}" @selected(old('tenant_id', $user->tenant_id) == $t->id)>Kasir tenant: {{ $t->name }} ({{ $t->code }})</option>
+                    @endforeach
+                </select>
+                <div class="form-text">
+                    Kasir tenant hanya menjual dan melihat transaksi produk milik tenant/dosen tersebut, serta dapat mengajukan produk dan stok baru
+                    (berlaku setelah divalidasi admin). Kasir tetap perlu ditugaskan pada kegiatan.
+                </div>
+            </div>
             <div class="row g-3 mb-4">
                 <div class="col-sm-6">
                     <label class="form-label" for="password">Kata sandi{{ $user->exists ? ' baru' : '' }}</label>
@@ -59,3 +72,15 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(() => {
+    const role = document.getElementById('role');
+    const field = document.getElementById('tenantField');
+    const sync = () => { field.hidden = role.value !== 'kasir'; };
+    role.addEventListener('change', sync);
+    sync();
+})();
+</script>
+@endpush

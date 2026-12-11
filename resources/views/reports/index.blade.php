@@ -177,9 +177,10 @@
         <p class="small text-muted p-2 mb-0">Produk yang harganya berubah di tengah kegiatan ditampilkan per harga.</p>
 
     @elseif ($tab === 'tenants')
+        @php($tm = $tenantSales->sum('markup') > 0)
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0">
-                <thead><tr><th>Kode</th><th>Tenant / Dosen</th><th>Jenis</th><th class="text-end">Produk</th><th class="text-end">Transaksi</th><th class="text-end">Qty terjual</th><th class="text-end">Total penjualan</th></tr></thead>
+                <thead><tr><th>Kode</th><th>Tenant / Dosen</th><th>Jenis</th><th class="text-end">Produk</th><th class="text-end">Transaksi</th><th class="text-end">Qty terjual</th><th class="text-end">Total penjualan</th>@if ($tm)<th class="text-end">Hak tenant</th><th class="text-end">Up harga</th>@endif</tr></thead>
                 <tbody>
                 @forelse ($tenantSales as $r)
                     <tr class="{{ $r->tenant_id ? '' : 'table-warning' }}">
@@ -197,13 +198,14 @@
                         <td class="text-end num">{{ $r->transactions }}</td>
                         <td class="text-end num">{{ $r->quantity }}</td>
                         <td class="text-end num">{{ rupiah($r->total) }}</td>
+                        @if ($tm)<td class="text-end num">{{ rupiah($r->base_total) }}</td><td class="text-end num">{{ rupiah($r->markup) }}</td>@endif
                     </tr>
                 @empty
                     <tr><td colspan="7" class="text-center text-muted py-4">Belum ada penjualan.</td></tr>
                 @endforelse
                 </tbody>
                 @if ($tenantSales->isNotEmpty())
-                    <tfoot><tr class="fw-bold"><td colspan="5" class="text-end">Total</td><td class="text-end num">{{ $tenantSales->sum('quantity') }}</td><td class="text-end num">{{ rupiah($tenantSales->sum('total')) }}</td></tr></tfoot>
+                    <tfoot><tr class="fw-bold"><td colspan="5" class="text-end">Total</td><td class="text-end num">{{ $tenantSales->sum('quantity') }}</td><td class="text-end num">{{ rupiah($tenantSales->sum('total')) }}</td>@if ($tm)<td class="text-end num">{{ rupiah($tenantSales->sum('base_total')) }}</td><td class="text-end num">{{ rupiah($tenantSales->sum('markup')) }}</td>@endif</tr></tfoot>
                 @endif
             </table>
         </div>

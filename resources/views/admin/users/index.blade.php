@@ -24,7 +24,7 @@
                     <td class="fw-medium">{{ $u->name }}</td>
                     <td>{{ $u->username }}</td>
                     <td>{{ $u->email ?? '—' }}</td>
-                    <td>{{ $u->roleLabel() }}</td>
+                    <td>{{ $u->roleLabel() }}@if ($u->tenant)<div class="small text-muted">{{ $u->tenant->name }}</div>@endif</td>
                     <td>
                         @if ($u->is_active)
                             <span class="badge text-bg-success">Aktif</span>

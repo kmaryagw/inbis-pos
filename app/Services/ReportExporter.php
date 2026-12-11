@@ -36,6 +36,8 @@ class ReportExporter
             ['Jumlah transaksi berhasil', $summary['count']],
             ['Total pendapatan (Rp)', $summary['revenue']],
             ['Unit terjual', $summary['units']],
+            ['Hak tenant/dosen (Rp)', $summary['owner_share']],
+            ['Pendapatan up harga (Rp)', $summary['markup']],
             ['Rata-rata per transaksi (Rp)', $summary['average']],
             ['Transaksi dibatalkan', $summary['void_count']],
             ['Nilai transaksi dibatalkan (Rp)', $summary['void_amount']],
@@ -98,11 +100,14 @@ class ReportExporter
             ['Lokasi', $event->location],
             ['Periode', $period],
             ['Status', $event->statusLabel()],
+            ['Up harga', $event->markupLabel()],
             ['Dicetak', now()->format('d/m/Y H:i')],
             [],
             ['Jumlah transaksi berhasil', $summary['count']],
             ['Total pendapatan (Rp)', $summary['revenue']],
             ['Unit terjual', $summary['units']],
+            ['Hak tenant/dosen (Rp)', $summary['owner_share']],
+            ['Pendapatan up harga (Rp)', $summary['markup']],
             ['Transaksi dibatalkan', $summary['void_count']],
             ['Nilai transaksi dibatalkan (Rp)', $summary['void_amount']],
             ['Jumlah tenant/dosen', $detail->groups->whereNotNull('tenant')->count()],
@@ -118,22 +123,24 @@ class ReportExporter
             $writer->addRow(Row::fromValuesWithStyles([$r->day->format('d/m/Y'), $r->count, $r->total], null, [2 => $this->money]));
         }
 
-        $this->sheet($writer, 'Per Tenant', ['Kode', 'Tenant/Dosen', 'Jenis', 'Unit/Fakultas', 'Rekening', 'Jumlah produk', 'Qty terjual', 'Sisa stok', 'Total penjualan (Rp)']);
+        $this->sheet($writer, 'Per Tenant', ['Kode', 'Tenant/Dosen', 'Jenis', 'Unit/Fakultas', 'Rekening', 'Jumlah produk', 'Qty terjual', 'Sisa stok', 'Total penjualan (Rp)', 'Hak tenant (Rp)', 'Up harga (Rp)']);
         foreach ($detail->groups as $g) {
             $writer->addRow(Row::fromValuesWithStyles([
                 $g->tenant?->code ?? '-', $g->tenant?->name ?? 'Tanpa pemilik', $g->tenant?->typeLabel() ?? '-',
                 $g->tenant?->unit ?? '', $g->tenant?->bankAccount() ?? '', $g->products, $g->quantity, $g->available, $g->total,
-            ], null, [8 => $this->money]));
+                $g->base_total, $g->markup,
+            ], null, [8 => $this->money, 9 => $this->money, 10 => $this->money]));
         }
-        $writer->addRow(Row::fromValuesWithStyles(['', 'TOTAL', '', '', '', $detail->groups->sum('products'), $detail->quantity, $detail->groups->sum('available'), $detail->total], $this->bold, [8 => $this->money]));
+        $writer->addRow(Row::fromValuesWithStyles(['', 'TOTAL', '', '', '', $detail->groups->sum('products'), $detail->quantity, $detail->groups->sum('available'), $detail->total, $detail->base_total, $detail->markup], $this->bold, [8 => $this->money, 9 => $this->money, 10 => $this->money]));
 
-        $this->sheet($writer, 'Detail Produk', ['Kode tenant', 'Tenant/Dosen', 'Kode produk', 'Produk', 'Satuan', 'Harga (Rp)', 'Stok diterima', 'Qty terjual', 'Keluar/retur', 'Sisa stok', 'Total penjualan (Rp)']);
+        $this->sheet($writer, 'Detail Produk', ['Kode tenant', 'Tenant/Dosen', 'Kode produk', 'Produk', 'Satuan', 'Harga (Rp)', 'Stok diterima', 'Qty terjual', 'Keluar/retur', 'Sisa stok', 'Total penjualan (Rp)', 'Harga dasar (Rp)', 'Hak tenant (Rp)', 'Up harga (Rp)']);
         foreach ($detail->groups as $g) {
             foreach ($g->rows as $r) {
                 $writer->addRow(Row::fromValuesWithStyles([
                     $g->tenant?->code ?? '-', $g->tenant?->name ?? 'Tanpa pemilik', $r->code, $r->name, $r->unit, $r->price,
                     $r->has_stock ? $r->received : '', $r->quantity, $r->has_stock ? $r->out : '', $r->has_stock ? $r->available : '', $r->total,
-                ], null, [5 => $this->money, 10 => $this->money]));
+                    $r->base_price, $r->base_total, $r->markup,
+                ], null, [5 => $this->money, 10 => $this->money, 11 => $this->money, 12 => $this->money, 13 => $this->money]));
             }
         }
 
@@ -151,9 +158,9 @@ class ReportExporter
 
     private function tenantSheet(Writer $writer, ReportFilters $f): void
     {
-        $this->sheet($writer, 'Per Tenant', ['Kode', 'Tenant/Dosen', 'Jenis', 'Unit/Fakultas', 'Jumlah produk', 'Transaksi', 'Qty terjual', 'Total (Rp)']);
+        $this->sheet($writer, 'Per Tenant', ['Kode', 'Tenant/Dosen', 'Jenis', 'Unit/Fakultas', 'Jumlah produk', 'Transaksi', 'Qty terjual', 'Total (Rp)', 'Hak tenant (Rp)', 'Up harga (Rp)']);
         foreach ($this->reports->tenantSales($f) as $r) {
-            $writer->addRow(Row::fromValuesWithStyles([$r->code ?? '-', $r->name, $r->type ?? '-', $r->unit ?? '', $r->products, $r->transactions, $r->quantity, $r->total], null, [7 => $this->money]));
+            $writer->addRow(Row::fromValuesWithStyles([$r->code ?? '-', $r->name, $r->type ?? '-', $r->unit ?? '', $r->products, $r->transactions, $r->quantity, $r->total, $r->base_total, $r->markup], null, [7 => $this->money, 8 => $this->money, 9 => $this->money]));
         }
     }
 

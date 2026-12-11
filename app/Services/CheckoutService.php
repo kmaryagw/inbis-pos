@@ -94,6 +94,10 @@ class CheckoutService
             if (! $ep || ! $ep->is_active) {
                 throw new BusinessRuleException('Ada produk yang tidak tersedia pada kegiatan ini.');
             }
+            // Kasir tenant hanya boleh menjual produk milik tenant/dosen-nya
+            if ($cashier->isTenantCashier() && $ep->product->tenant_id !== $cashier->tenant_id) {
+                throw new BusinessRuleException("{$ep->product->name} bukan produk tenant/dosen Anda.");
+            }
             if ($quantity < 1) {
                 throw new BusinessRuleException("Jumlah {$ep->product->name} harus lebih dari 0.");
             }
@@ -154,6 +158,9 @@ class CheckoutService
                 'product_code_snapshot' => $ep->product->code,
                 'product_name_snapshot' => $ep->product->name,
                 'unit_price' => $ep->selling_price,
+                // Harga dasar (hak pemilik) saat terjual; selisihnya = pendapatan up harga
+                'base_unit_price' => $ep->base_price,
+                'base_subtotal' => $ep->base_price * $quantity,
                 'quantity' => $quantity,
                 'subtotal' => $subtotal,
             ]);

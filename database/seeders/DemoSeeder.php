@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Category;
 use App\Models\Event;
 use App\Models\Product;
+use App\Models\ProductSubmission;
 use App\Models\StockMovement;
 use App\Models\Tenant;
 use App\Models\Transaction;
@@ -76,7 +77,7 @@ class DemoSeeder extends DatabaseSeeder
 
             $ep = $event->eventProducts()->firstOrCreate(
                 ['product_id' => $product->id],
-                ['selling_price' => $price, 'min_stock' => 3, 'is_active' => true],
+                ['base_price' => $price, 'min_stock' => 3, 'is_active' => true],
             );
             $ep->setRelation('product', $product);
 
@@ -85,7 +86,16 @@ class DemoSeeder extends DatabaseSeeder
             }
         }
 
-        $event->cashiers()->syncWithoutDetaching([$cashier->id]);
+        // Kasir tenant: hanya menjual produk tenant "kopi"
+        $tenantCashier = $this->seedUser('kasirkopi', 'Kasir Kopi Kintamani', User::ROLE_CASHIER, $tenants['kopi']->id);
+        $event->cashiers()->syncWithoutDetaching([$cashier->id, $tenantCashier->id]);
+
+        // Contoh pengajuan produk baru yang menunggu validasi admin
+        ProductSubmission::firstOrCreate(
+            ['event_id' => $event->id, 'tenant_id' => $tenants['kopi']->id, 'name' => 'Kopi Kintamani Cold Brew 250ml'],
+            ['submitted_by' => $tenantCashier->id, 'type' => ProductSubmission::NEW, 'category_id' => $categories['Minuman']->id,
+             'unit' => 'botol', 'selling_price' => 35000, 'quantity' => 12, 'note' => 'Produk baru, dibawa hari kedua'],
+        );
 
         if ($event->isDraft()) {
             $event->forceFill(['status' => Event::ACTIVE, 'activated_at' => now()])->save();

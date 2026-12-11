@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -12,7 +13,7 @@ class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $users = User::query()
+        $users = User::with('tenant:id,name')
             ->when($request->q, fn ($q, $s) => $q->where(fn ($q) => $q
                 ->where('name', 'like', "%{$s}%")
                 ->orWhere('username', 'like', "%{$s}%")
@@ -26,7 +27,10 @@ class UserController extends Controller
 
     public function create()
     {
-        return view('admin.users.form', ['user' => new User(['role' => User::ROLE_CASHIER, 'is_active' => true])]);
+        return view('admin.users.form', [
+            'user' => new User(['role' => User::ROLE_CASHIER, 'is_active' => true, 'tenant_id' => request()->integer('tenant') ?: null]),
+            'tenants' => Tenant::where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
+        ]);
     }
 
     public function store(Request $request)
@@ -38,7 +42,10 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
-        return view('admin.users.form', compact('user'));
+        return view('admin.users.form', [
+            'user' => $user,
+            'tenants' => Tenant::where('is_active', true)->orWhere('id', $user->tenant_id)->orderBy('name')->get(['id', 'code', 'name']),
+        ]);
     }
 
     public function update(Request $request, User $user)
@@ -66,9 +73,12 @@ class UserController extends Controller
             'email' => ['nullable', 'email', 'max:255', Rule::unique('users')->ignore($user)],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'password' => [$user ? 'nullable' : 'required', 'confirmed', Password::min(8)],
-        ]);
+            'tenant_id' => ['nullable', 'integer', Rule::exists('tenants', 'id')],
+        ], [], ['tenant_id' => 'tenant/dosen']);
 
         $data['is_active'] = $request->boolean('is_active');
+        // Hanya kasir yang dapat terikat ke tenant/dosen; kosong = kasir umum
+        $data['tenant_id'] = $data['role'] === User::ROLE_CASHIER ? ($data['tenant_id'] ?? null) : null;
 
         return $data;
     }

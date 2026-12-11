@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -30,6 +31,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'tenant_id',
         'is_active',
     ];
 
@@ -52,14 +54,35 @@ class User extends Authenticatable
         return $this->belongsToMany(Event::class);
     }
 
-    public function isAdmin(): bool
+    public function tenant(): BelongsTo
     {
-        return $this->role === self::ROLE_ADMIN;
+        return $this->belongsTo(Tenant::class);
+    }
+
+    /** Kasir yang terikat pada satu tenant/dosen: hanya menjual & melihat data milik tenant tersebut. */
+    public function isTenantCashier(): bool
+    {
+        return $this->isCashier() && $this->tenant_id !== null;
+    }
+
+    /** Kasir umum (super kasir): tidak terikat tenant, menjual semua produk. */
+    public function isGeneralCashier(): bool
+    {
+        return $this->isCashier() && $this->tenant_id === null;
     }
 
     public function roleLabel(): string
     {
+        if ($this->isCashier()) {
+            return $this->tenant_id ? 'Kasir tenant' : 'Kasir umum';
+        }
+
         return self::ROLES[$this->role] ?? $this->role;
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === self::ROLE_ADMIN;
     }
 
     public function isManager(): bool
@@ -86,6 +109,19 @@ class User extends Authenticatable
     public function canViewEvent(Event $event): bool
     {
         return ! $this->isCashier() || $this->events()->whereKey($event->id)->exists();
+    }
+
+    /**
+     * Kasir tenant hanya melihat transaksi yang ia buat sendiri; kasir umum melihat semua
+     * transaksi di kegiatan yang ditugaskan; admin & pimpinan melihat semua.
+     */
+    public function canViewTransaction(Transaction $transaction): bool
+    {
+        if ($this->isTenantCashier()) {
+            return $transaction->cashier_id === $this->id;
+        }
+
+        return $this->canViewEvent($transaction->event);
     }
 
     /** Query kegiatan yang boleh dilihat pengguna. */

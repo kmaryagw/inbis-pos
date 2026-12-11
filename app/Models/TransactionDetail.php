@@ -11,12 +11,15 @@ class TransactionDetail extends Model
 
     protected $fillable = [
         'transaction_id', 'event_product_id', 'tenant_id', 'product_code_snapshot', 'product_name_snapshot',
-        'unit_price', 'quantity', 'subtotal',
+        'unit_price', 'base_unit_price', 'quantity', 'subtotal', 'base_subtotal',
     ];
 
     protected function casts(): array
     {
-        return ['unit_price' => 'integer', 'quantity' => 'integer', 'subtotal' => 'integer'];
+        return [
+            'unit_price' => 'integer', 'base_unit_price' => 'integer',
+            'quantity' => 'integer', 'subtotal' => 'integer', 'base_subtotal' => 'integer',
+        ];
     }
 
     public function transaction(): BelongsTo

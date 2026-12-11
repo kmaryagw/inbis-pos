@@ -12,7 +12,7 @@ class ReceiptController extends Controller
     {
         $transaction->load(['event', 'cashier', 'details']);
 
-        abort_unless($request->user()->canViewEvent($transaction->event), 403);
+        abort_unless($request->user()->canViewTransaction($transaction), 403);
 
         return view('receipts.show', [
             'transaction' => $transaction,

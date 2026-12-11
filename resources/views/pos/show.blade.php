@@ -48,7 +48,7 @@
         </div>
         <div class="flex-grow-1 min-w-0" style="min-width:0">
             <div class="event-name">{{ $event->name }}</div>
-            <div class="cashier"><i class="bi bi-person-fill"></i> {{ auth()->user()->name }}</div>
+            <div class="cashier"><i class="bi bi-person-fill"></i> {{ auth()->user()->name }}@if (auth()->user()->isTenantCashier()) · {{ auth()->user()->tenant->name }}@endif</div>
         </div>
         <button type="button" class="btn-icon" @click="syncStock(true)" aria-label="Perbarui stok"><i class="bi bi-arrow-clockwise"></i></button>
     </header>

@@ -68,6 +68,7 @@ php artisan test
       filter lengkap, tampilan cetak A4, ekspor XLSX (OpenSpout), perbandingan pendapatan antar kegiatan
 - [x] Tenant/dosen — pengelolaan tenant/dosen, kepemilikan produk (massal), laporan detail per kegiatan
       dengan rekap per tenant/dosen, rekap cetak per tenant (bukti serah terima), ekspor XLSX per kegiatan
+- [x] Kasir tenant — kasir terikat tenant/dosen, pengajuan produk & stok oleh kasir tenant, menu Validasi admin
 - [ ] Pengembangan — cetak langsung dari HP (RawBT/Web Bluetooth), barcode, diskon, PWA, mode offline
 
 ## Role
@@ -75,7 +76,8 @@ php artisan test
 | Role | Akses |
 |---|---|
 | Administrator | Semua menu, termasuk pembatalan transaksi |
-| Kasir | Halaman kasir & riwayat transaksi pada kegiatan yang ditugaskan |
+| Kasir umum (super kasir) | Menjual semua produk; riwayat semua transaksi & laporan per kegiatan pada kegiatan yang ditugaskan |
+| Kasir tenant/dosen | Hanya menjual produk tenant/dosen-nya; riwayat transaksi buatannya sendiri; rekap tenant-nya; mengajukan produk baru & tambah stok (berlaku setelah divalidasi admin) |
 | Pengelola/Pimpinan | Dashboard, laporan, ekspor, riwayat transaksi (hanya-baca) |
 
 ## Cetak struk (printer iWare X583, 58 mm)

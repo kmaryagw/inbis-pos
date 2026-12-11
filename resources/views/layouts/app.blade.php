@@ -27,6 +27,9 @@
                 @unless ($user->isManager())
                     <li class="nav-item"><a class="nav-link {{ request()->routeIs('pos.*') ? 'active' : '' }}" href="{{ route('pos.index') }}"><i class="bi bi-cart3 me-1"></i>Kasir</a></li>
                 @endunless
+                @if ($user->isTenantCashier())
+                    <li class="nav-item"><a class="nav-link {{ request()->routeIs('tenant-products.*') ? 'active' : '' }}" href="{{ route('tenant-products.index') }}"><i class="bi bi-box-seam me-1"></i>Produk saya</a></li>
+                @endif
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('transactions.*') ? 'active' : '' }}" href="{{ route('transactions.index') }}"><i class="bi bi-receipt me-1"></i>Transaksi</a></li>
                 @if ($user->isCashier())
                     <li class="nav-item"><a class="nav-link {{ request()->routeIs('reports.events.*') ? 'active' : '' }}" href="{{ route('reports.events.index') }}"><i class="bi bi-bar-chart me-1"></i>Laporan kegiatan</a></li>
@@ -37,6 +40,8 @@
                     <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.events.*', 'admin.event-products.*') ? 'active' : '' }}" href="{{ route('admin.events.index') }}"><i class="bi bi-calendar-event me-1"></i>Kegiatan</a></li>
                     <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.products.*') ? 'active' : '' }}" href="{{ route('admin.products.index') }}"><i class="bi bi-box-seam me-1"></i>Produk</a></li>
                     <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.tenants.*') ? 'active' : '' }}" href="{{ route('admin.tenants.index') }}"><i class="bi bi-person-badge me-1"></i>Tenant/Dosen</a></li>
+                    @php($pendingCount = \App\Models\ProductSubmission::pending()->count())
+                    <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.submissions.*') ? 'active' : '' }}" href="{{ route('admin.submissions.index') }}"><i class="bi bi-patch-check me-1"></i>Validasi @if ($pendingCount)<span class="badge rounded-pill text-bg-warning">{{ $pendingCount }}</span>@endif</a></li>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle {{ request()->routeIs('admin.ownership.*', 'admin.categories.*', 'admin.users.*') ? 'active' : '' }}" href="#" data-bs-toggle="dropdown"><i class="bi bi-gear me-1"></i>Lainnya</a>
                         <ul class="dropdown-menu">

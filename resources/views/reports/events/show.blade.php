@@ -3,6 +3,8 @@
 
 @php
     $dq = $filters->dateQuery();
+    // Kolom hak tenant & up harga hanya relevan bila kegiatan memakai up harga
+    $showMarkup = $event->hasMarkup() || $summary['markup'] > 0;
     $period = ($filters->from || $filters->to)
         ? ($filters->from?->format('d/m/Y') ?? '…').' – '.($filters->to?->format('d/m/Y') ?? '…')
         : $event->start_date->format('d/m/Y').' – '.$event->end_date->format('d/m/Y');
@@ -15,7 +17,7 @@
     <div>
         <a href="{{ route('reports.events.index') }}" class="small text-decoration-none no-print"><i class="bi bi-arrow-left"></i> Semua kegiatan</a>
         <h1 class="page-title mt-1">{{ $event->name }} <span class="badge {{ $event->statusBadgeClass() }} align-middle fs-6 no-print">{{ $event->statusLabel() }}</span></h1>
-        <div class="text-muted small">{{ $event->code }} · {{ $event->location }} · {{ $period }} · PJ: {{ $event->person_in_charge }}</div>
+        <div class="text-muted small">{{ $event->code }} · {{ $event->location }} · {{ $period }} · PJ: {{ $event->person_in_charge }}@if ($event->hasMarkup()) · Up harga {{ $event->markupLabel() }}@endif</div>
     </div>
     <div class="d-flex gap-2 no-print">
         <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer me-1"></i>Cetak</button>
@@ -56,6 +58,14 @@
         <div class="stat-label">Dibatalkan (tidak dihitung)</div>
         <div class="stat-value num {{ $summary['void_count'] ? 'text-danger' : '' }}">{{ $summary['void_count'] }} <span class="fs-6 fw-normal">· {{ rupiah($summary['void_amount']) }}</span></div>
     </div></div></div>
+    @if ($showMarkup)
+        <div class="col-6 col-md-6"><div class="card h-100 border-success"><div class="card-body py-2">
+            <div class="stat-label">Hak tenant / dosen (harga dasar)</div><div class="stat-value num">{{ rupiah($summary['owner_share']) }}</div>
+        </div></div></div>
+        <div class="col-6 col-md-6"><div class="card h-100 border-warning"><div class="card-body py-2">
+            <div class="stat-label">Pendapatan up harga{{ $event->hasMarkup() ? ' ('.$event->markupLabel().')' : '' }}</div><div class="stat-value num">{{ rupiah($summary['markup']) }}</div>
+        </div></div></div>
+    @endif
 </div>
 
 {{-- Rekap per tenant/dosen --}}
@@ -63,7 +73,7 @@
     <div class="card-header bg-transparent fw-semibold">Rekap per tenant / dosen</div>
     <div class="table-responsive">
         <table class="table table-hover mb-0 align-middle">
-            <thead><tr><th>Tenant / Dosen</th><th class="text-end">Produk</th><th class="text-end">Qty terjual</th><th class="text-end">Sisa stok</th><th class="text-end">Total penjualan</th><th class="text-end">Porsi</th><th class="no-print"></th></tr></thead>
+            <thead><tr><th>Tenant / Dosen</th><th class="text-end">Produk</th><th class="text-end">Qty terjual</th><th class="text-end">Sisa stok</th><th class="text-end">Total penjualan</th>@if ($showMarkup)<th class="text-end">Hak tenant</th><th class="text-end">Up harga</th>@endif<th class="text-end">Porsi</th><th class="no-print"></th></tr></thead>
             <tbody>
             @php($grand = max(1, $detail->total))
             @forelse ($detail->groups as $g)
@@ -81,6 +91,7 @@
                     <td class="text-end num">{{ number_format($g->quantity, 0, ',', '.') }}</td>
                     <td class="text-end num">{{ number_format($g->available, 0, ',', '.') }}</td>
                     <td class="text-end num fw-semibold">{{ rupiah($g->total) }}</td>
+                    @if ($showMarkup)<td class="text-end num">{{ rupiah($g->base_total) }}</td><td class="text-end num">{{ rupiah($g->markup) }}</td>@endif
                     <td class="text-end num">{{ round($g->total / $grand * 100, 1) }}%</td>
                     <td class="text-end no-print">
                         @if ($g->tenant)
@@ -92,7 +103,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="7" class="text-center text-muted py-4">Belum ada produk dialokasikan ke kegiatan ini.</td></tr>
+                <tr><td colspan="{{ $showMarkup ? 9 : 7 }}" class="text-center text-muted py-4">Belum ada produk dialokasikan ke kegiatan ini.</td></tr>
             @endforelse
             </tbody>
             @if ($detail->groups->isNotEmpty())
@@ -100,7 +111,9 @@
                     <td>Total</td><td class="text-end num">{{ $detail->groups->sum('products') }}</td>
                     <td class="text-end num">{{ number_format($detail->quantity, 0, ',', '.') }}</td>
                     <td class="text-end num">{{ number_format($detail->groups->sum('available'), 0, ',', '.') }}</td>
-                    <td class="text-end num">{{ rupiah($detail->total) }}</td><td></td><td class="no-print"></td>
+                    <td class="text-end num">{{ rupiah($detail->total) }}</td>
+                    @if ($showMarkup)<td class="text-end num">{{ rupiah($detail->base_total) }}</td><td class="text-end num">{{ rupiah($detail->markup) }}</td>@endif
+                    <td></td><td class="no-print"></td>
                 </tr></tfoot>
             @endif
         </table>
@@ -152,22 +165,24 @@
         </div>
         <div class="table-responsive">
             <table class="table table-sm mb-0">
-                <thead><tr><th>Kode</th><th>Produk</th><th class="text-end">Harga</th><th class="text-end">Diterima</th><th class="text-end">Terjual</th><th class="text-end">Keluar/retur</th><th class="text-end">Sisa</th><th class="text-end">Total</th></tr></thead>
+                <thead><tr><th>Kode</th><th>Produk</th><th class="text-end">Harga</th><th class="text-end">Diterima</th><th class="text-end">Terjual</th><th class="text-end">Keluar/retur</th><th class="text-end">Sisa</th><th class="text-end">Total</th>@if ($showMarkup)<th class="text-end">Hak tenant</th>@endif</tr></thead>
                 <tbody>
                 @foreach ($g->rows as $r)
                     <tr>
                         <td class="text-nowrap small">{{ $r->code }}</td>
                         <td>{{ $r->name }}</td>
-                        <td class="text-end num">{{ rupiah($r->price) }}@if ($r->multi_price)<span class="text-muted" title="Harga pernah berubah; total mengikuti harga saat terjual">*</span>@endif</td>
+                        <td class="text-end num">{{ rupiah($r->price) }}@if ($r->multi_price)<span class="text-muted" title="Harga pernah berubah; total mengikuti harga saat terjual">*</span>@endif
+                            @if ($r->base_price !== $r->price)<div class="small text-muted">dasar {{ rupiah($r->base_price) }}</div>@endif</td>
                         <td class="text-end num">{{ $r->has_stock ? $r->received : '—' }}</td>
                         <td class="text-end num">{{ $r->quantity }} <span class="small text-muted">{{ $r->unit }}</span></td>
                         <td class="text-end num">{{ $r->has_stock ? $r->out : '—' }}</td>
                         <td class="text-end num">{{ $r->has_stock ? $r->available : '—' }}</td>
                         <td class="text-end num">{{ rupiah($r->total) }}</td>
+                        @if ($showMarkup)<td class="text-end num">{{ rupiah($r->base_total) }}</td>@endif
                     </tr>
                 @endforeach
                 </tbody>
-                <tfoot><tr class="fw-bold"><td colspan="4" class="text-end">Subtotal</td><td class="text-end num">{{ $g->quantity }}</td><td></td><td class="text-end num">{{ $g->available }}</td><td class="text-end num">{{ rupiah($g->total) }}</td></tr></tfoot>
+                <tfoot><tr class="fw-bold"><td colspan="4" class="text-end">Subtotal</td><td class="text-end num">{{ $g->quantity }}</td><td></td><td class="text-end num">{{ $g->available }}</td><td class="text-end num">{{ rupiah($g->total) }}</td>@if ($showMarkup)<td class="text-end num">{{ rupiah($g->base_total) }}</td>@endif</tr></tfoot>
             </table>
         </div>
     </div>
@@ -223,5 +238,6 @@
     Penjualan dihitung dari transaksi berhasil{{ $dq ? ' dalam periode terpilih' : '' }} dan dicatat atas pemilik saat barang terjual.
     Kolom Diterima (stok awal + tambahan), Keluar/retur, dan Sisa adalah kondisi stok saat ini.
     Tanda * berarti harga pernah berubah selama kegiatan; total mengikuti harga saat terjual.
+    @if ($showMarkup) Hak tenant = jumlah terjual × harga dasar saat terjual; up harga = total penjualan − hak tenant (pendapatan pengelola).@endif
 </p>
 @endsection

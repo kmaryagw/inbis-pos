@@ -41,7 +41,7 @@ class EventManagementTest extends TestCase
 
         $product = Product::create(['code' => 'P1', 'name' => 'Kopi', 'unit' => 'pcs', 'is_active' => true]);
         $this->post(route('admin.event-products.store', $event), [
-            'product_id' => $product->id, 'selling_price' => 25000, 'opening_stock' => 10, 'min_stock' => 2,
+            'product_id' => $product->id, 'base_price' => 25000, 'opening_stock' => 10, 'min_stock' => 2,
         ])->assertSessionHasNoErrors();
 
         $ep = $event->eventProducts()->first();
@@ -77,8 +77,8 @@ class EventManagementTest extends TestCase
         $a = $this->createEvent();
         $b = Event::create(['code' => 'B', 'name' => 'B', 'location' => 'x', 'person_in_charge' => 'y', 'start_date' => today(), 'end_date' => today()]);
 
-        $this->post(route('admin.event-products.store', $a), ['product_id' => $product->id, 'selling_price' => 25000, 'opening_stock' => 5]);
-        $this->post(route('admin.event-products.store', $b), ['product_id' => $product->id, 'selling_price' => 30000, 'opening_stock' => 7]);
+        $this->post(route('admin.event-products.store', $a), ['product_id' => $product->id, 'base_price' => 25000, 'opening_stock' => 5]);
+        $this->post(route('admin.event-products.store', $b), ['product_id' => $product->id, 'base_price' => 30000, 'opening_stock' => 7]);
 
         $this->assertSame(25000, $a->eventProducts()->first()->selling_price);
         $this->assertSame(30000, $b->eventProducts()->first()->selling_price);
@@ -122,7 +122,7 @@ class EventManagementTest extends TestCase
     {
         $event = $this->createEvent();
         $product = Product::create(['name' => 'Kopi Kintamani', 'unit' => 'pcs', 'is_active' => true]);
-        $event->eventProducts()->create(['product_id' => $product->id, 'selling_price' => 25000, 'min_stock' => 0, 'is_active' => true]);
+        $event->eventProducts()->create(['product_id' => $product->id, 'base_price' => 25000, 'min_stock' => 0, 'is_active' => true]);
 
         $this->get(route('admin.products.show', $product))
             ->assertOk()

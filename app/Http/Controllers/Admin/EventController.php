@@ -9,6 +9,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Services\StockService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class EventController extends Controller
@@ -63,7 +64,8 @@ class EventController extends Controller
                 ->whereNotIn('id', $event->eventProducts->pluck('product_id'))
                 ->orderBy('name')
                 ->get(),
-            'allCashiers' => User::where('role', User::ROLE_CASHIER)->where('is_active', true)->orderBy('name')->get(),
+            'allCashiers' => User::with('tenant:id,name')->where('role', User::ROLE_CASHIER)->where('is_active', true)->orderByRaw('tenant_id IS NOT NULL')->orderBy('name')->get(),
+            'pendingSubmissions' => $event->submissions()->where('status', 'pending')->count(),
             'blockers' => $event->isDraft() ? $event->activationBlockers() : [],
         ]);
     }
@@ -86,9 +88,23 @@ class EventController extends Controller
             unset($data['code']);
         }
 
-        $event->update($data);
+        $markupChanged = (float) $data['price_markup'] !== (float) $event->price_markup
+            || (int) $data['price_rounding'] !== (int) $event->price_rounding;
 
-        return redirect()->route('admin.events.show', $event)->with('success', 'Kegiatan berhasil diperbarui.');
+        DB::transaction(function () use ($event, $data, $markupChanged) {
+            $event->update($data);
+            if ($markupChanged) {
+                $event->recalculatePrices();
+            }
+        });
+
+        $message = 'Kegiatan berhasil diperbarui.';
+        if ($markupChanged) {
+            $message .= " Up harga kini {$event->markupLabel()}; harga jual semua produk kegiatan ini dihitung ulang."
+                .($event->isActive() ? ' Transaksi yang sudah terjadi tidak berubah.' : '');
+        }
+
+        return redirect()->route('admin.events.show', $event)->with('success', $message);
     }
 
     public function destroy(Event $event)
@@ -146,7 +162,7 @@ class EventController extends Controller
     {
         $request->merge(['code' => strtoupper((string) $request->code)]);
 
-        return $request->validate([
+        $data = $request->validate([
             'code' => ['required', 'alpha_num:ascii', 'min:2', 'max:12', Rule::unique('events')->ignore($event)],
             'name' => ['required', 'string', 'max:150', Rule::unique('events')->ignore($event)],
             'location' => ['required', 'string', 'max:150'],
@@ -154,6 +170,8 @@ class EventController extends Controller
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'description' => ['nullable', 'string', 'max:2000'],
             'person_in_charge' => ['required', 'string', 'max:100'],
+            'price_markup' => ['nullable', 'numeric', 'min:0', 'max:200', 'decimal:0,2'],
+            'price_rounding' => ['nullable', 'integer', Rule::in(array_keys(Event::ROUNDINGS))],
             'receipt_header' => ['nullable', 'string', 'max:100'],
             'receipt_footer' => ['nullable', 'string', 'max:150'],
         ], [], [
@@ -163,6 +181,12 @@ class EventController extends Controller
             'start_date' => 'tanggal mulai',
             'end_date' => 'tanggal selesai',
             'person_in_charge' => 'penanggung jawab',
+            'price_markup' => 'up harga',
+            'price_rounding' => 'pembulatan',
         ]);
+        $data['price_markup'] = $data['price_markup'] ?? 0;
+        $data['price_rounding'] = (int) ($data['price_rounding'] ?? 0);
+
+        return $data;
     }
 }

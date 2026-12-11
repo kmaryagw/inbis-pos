@@ -47,7 +47,8 @@ class ReportFilters
             eventId: $eventId,
             from: isset($data['from']) ? CarbonImmutable::parse($data['from'])->startOfDay() : null,
             to: isset($data['to']) ? CarbonImmutable::parse($data['to'])->endOfDay() : null,
-            cashierId: isset($data['cashier']) ? (int) $data['cashier'] : null,
+            // Kasir tenant selalu dibatasi ke transaksinya sendiri
+            cashierId: $user->isTenantCashier() ? $user->id : (isset($data['cashier']) ? (int) $data['cashier'] : null),
             paymentMethod: $data['method'] ?? null,
             productId: isset($data['product']) ? (int) $data['product'] : null,
             number: $data['q'] ?? null,

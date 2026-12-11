@@ -18,7 +18,7 @@ class DatabaseSeeder extends Seeder
      * Buat akun bila belum ada. Kata sandi diambil dari config('inbis.seed_passwords')
      * (.env); bila kosong dibuat acak dan ditampilkan sekali di terminal.
      */
-    protected function seedUser(string $username, string $name, string $role): User
+    protected function seedUser(string $username, string $name, string $role, ?int $tenantId = null): User
     {
         if ($user = User::where('username', $username)->first()) {
             return $user;
@@ -35,6 +35,7 @@ class DatabaseSeeder extends Seeder
             'name' => $name,
             'password' => $password,
             'role' => $role,
+            'tenant_id' => $tenantId,
             'is_active' => true,
         ]);
     }

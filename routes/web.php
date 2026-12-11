@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Admin\EventProductController;
 use App\Http\Controllers\Admin\OwnershipController;
 use App\Http\Controllers\Admin\ProductController;
+use App\Http\Controllers\Admin\SubmissionController;
 use App\Http\Controllers\Admin\TenantController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LoginController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\EventReportController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\TenantProductController;
 use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
 
@@ -35,6 +37,15 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::get('/kasir/{event}', [PosController::class, 'show'])->name('pos.show');
         Route::get('/kasir/{event}/produk', [PosController::class, 'products'])->name('pos.products');
         Route::post('/kasir/{event}/checkout', [PosController::class, 'checkout'])->name('pos.checkout');
+    });
+
+    // Produk saya: pengajuan produk & stok oleh kasir tenant/dosen
+    Route::middleware('role:kasir')->prefix('produk-saya')->name('tenant-products.')->group(function () {
+        Route::get('/', [TenantProductController::class, 'index'])->name('index');
+        Route::get('/{event}/ajukan', [TenantProductController::class, 'create'])->name('create');
+        Route::post('/{event}/ajukan', [TenantProductController::class, 'store'])->name('store');
+        Route::post('/{event}/stok/{eventProduct}', [TenantProductController::class, 'restock'])->name('restock');
+        Route::delete('/pengajuan/{submission}', [TenantProductController::class, 'destroy'])->name('destroy');
     });
 
     // Riwayat transaksi & struk (semua role; kasir dibatasi kegiatan yang ditugaskan)
@@ -64,6 +75,10 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::resource('products', ProductController::class)->except(['destroy']);
         Route::resource('tenants', TenantController::class)->except(['destroy']);
         Route::get('kepemilikan', [OwnershipController::class, 'index'])->name('ownership.index');
+        Route::get('validasi', [SubmissionController::class, 'index'])->name('submissions.index');
+        Route::get('validasi/{submission}', [SubmissionController::class, 'show'])->name('submissions.show');
+        Route::post('validasi/{submission}/setujui', [SubmissionController::class, 'approve'])->name('submissions.approve');
+        Route::post('validasi/{submission}/tolak', [SubmissionController::class, 'reject'])->name('submissions.reject');
         Route::put('kepemilikan', [OwnershipController::class, 'update'])->name('ownership.update');
 
         Route::resource('events', EventController::class);

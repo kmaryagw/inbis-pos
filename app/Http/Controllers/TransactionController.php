@@ -37,7 +37,7 @@ class TransactionController extends Controller
     public function show(Request $request, Transaction $transaction)
     {
         $transaction->load(['event', 'cashier', 'details', 'voidedBy', 'noteUpdatedBy']);
-        abort_unless($request->user()->canViewEvent($transaction->event), 403);
+        abort_unless($request->user()->canViewTransaction($transaction), 403);
 
         return view('transactions.show', compact('transaction'));
     }

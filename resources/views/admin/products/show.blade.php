@@ -86,7 +86,7 @@
                         <div class="small text-muted">{{ $ep->event->code }} · {{ $ep->event->start_date->format('d/m/Y') }}</div>
                     </td>
                     <td><span class="badge {{ $ep->event->statusBadgeClass() }}">{{ $ep->event->statusLabel() }}</span></td>
-                    <td class="text-end num">{{ rupiah($ep->selling_price) }}</td>
+                    <td class="text-end num">{{ rupiah($ep->selling_price) }}@if ($ep->base_price !== $ep->selling_price)<div class="small text-muted">dasar {{ rupiah($ep->base_price) }}</div>@endif</td>
                     <td class="text-end num">{{ $ep->opening_stock }}</td>
                     <td class="text-end num">{{ (int) $ep->units_sold }}</td>
                     <td class="text-end num {{ $ep->isLowStock() ? 'text-danger fw-semibold' : '' }}">{{ $ep->current_stock }}</td>

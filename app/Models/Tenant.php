@@ -50,6 +50,16 @@ class Tenant extends Model
         return $this->hasMany(Product::class);
     }
 
+    public function cashiers(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(ProductSubmission::class);
+    }
+
     public function transactionDetails(): HasMany
     {
         return $this->hasMany(TransactionDetail::class);

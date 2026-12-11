@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Event;
 use App\Models\EventProduct;
 use App\Models\Transaction;
+use App\Models\User;
 use App\Services\CheckoutService;
 use App\Services\EscPosReceipt;
 use Illuminate\Http\Request;
@@ -35,7 +36,7 @@ class PosController extends Controller
 
         return view('pos.show', [
             'event' => $event,
-            'products' => $this->productPayload($event),
+            'products' => $this->productPayload($event, $request->user()),
         ]);
     }
 
@@ -44,7 +45,7 @@ class PosController extends Controller
     {
         $this->authorizeSale($request, $event);
 
-        return response()->json(['products' => $this->productPayload($event)]);
+        return response()->json(['products' => $this->productPayload($event, $request->user())]);
     }
 
     public function checkout(Request $request, Event $event, CheckoutService $checkout, EscPosReceipt $escpos)
@@ -98,11 +99,13 @@ class PosController extends Controller
         abort_unless($request->user()->canSellAt($event), 403, 'Anda tidak ditugaskan pada kegiatan ini.');
     }
 
-    private function productPayload(Event $event): array
+    /** Kasir tenant hanya melihat produk milik tenant/dosen-nya; kasir umum & admin melihat semua. */
+    private function productPayload(Event $event, User $user): array
     {
         return EventProduct::with('product.category')
             ->where('event_id', $event->id)
             ->where('is_active', true)
+            ->when($user->isTenantCashier(), fn ($q) => $q->whereHas('product', fn ($p) => $p->where('tenant_id', $user->tenant_id)))
             ->get()
             ->sortBy('product.name', SORT_NATURAL | SORT_FLAG_CASE)
             ->map(fn (EventProduct $ep) => [

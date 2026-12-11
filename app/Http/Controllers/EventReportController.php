@@ -21,14 +21,25 @@ class EventReportController extends Controller
 
     public function index(Request $request)
     {
-        $visible = $request->user()->visibleEvents();
+        $user = $request->user();
+        $visible = $user->visibleEvents();
 
-        $sales = DB::table('transactions')
-            ->where('status', Transaction::PAID)
-            ->groupBy('event_id')
-            ->selectRaw('event_id, COUNT(*) as count, SUM(total) as total')
-            ->get()
-            ->keyBy('event_id');
+        // Kasir tenant hanya melihat angka penjualan tenant/dosen-nya sendiri
+        $sales = $user->isTenantCashier()
+            ? DB::table('transaction_details as td')
+                ->join('transactions as t', 't.id', '=', 'td.transaction_id')
+                ->where('t.status', Transaction::PAID)
+                ->where('td.tenant_id', $user->tenant_id)
+                ->groupBy('t.event_id')
+                ->selectRaw('t.event_id, COUNT(DISTINCT t.id) as count, SUM(td.subtotal) as total')
+                ->get()
+                ->keyBy('event_id')
+            : DB::table('transactions')
+                ->where('status', Transaction::PAID)
+                ->groupBy('event_id')
+                ->selectRaw('event_id, COUNT(*) as count, SUM(total) as total')
+                ->get()
+                ->keyBy('event_id');
 
         $tenants = DB::table('event_products as ep')
             ->join('products as p', 'p.id', '=', 'ep.product_id')
@@ -45,6 +56,12 @@ class EventReportController extends Controller
     public function show(Request $request, Event $event)
     {
         $this->authorizeEvent($request, $event);
+
+        // Kasir tenant tidak melihat data tenant lain: langsung ke rekap tenant/dosen-nya
+        if ($request->user()->isTenantCashier()) {
+            return redirect()->route('reports.events.tenant', [$event, $request->user()->tenant_id] + $request->only('from', 'to', 'jenis'));
+        }
+
         $filters = ReportFilters::forEvent($request, $event);
         $status = in_array($request->status, [Transaction::PAID, Transaction::VOID], true) ? $request->status : null;
 
@@ -71,6 +88,7 @@ class EventReportController extends Controller
     public function tenant(Request $request, Event $event, Tenant $tenant)
     {
         $this->authorizeEvent($request, $event);
+        abort_if($request->user()->isTenantCashier() && $request->user()->tenant_id !== $tenant->id, 403);
         $filters = ReportFilters::forEvent($request, $event);
         $group = $this->reports->eventTenantDetail($event, $filters, $tenant->id)->groups->first();
 
@@ -91,6 +109,8 @@ class EventReportController extends Controller
     public function export(Request $request, Event $event, ReportExporter $exporter)
     {
         $this->authorizeEvent($request, $event);
+        // Ekspor memuat data seluruh tenant
+        abort_if($request->user()->isTenantCashier(), 403);
         $filters = ReportFilters::forEvent($request, $event);
 
         $name = 'laporan-kegiatan-'.Str::slug($event->code).'-'.now()->format('Ymd-His').'.xlsx';

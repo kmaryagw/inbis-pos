@@ -29,7 +29,7 @@ class EventProductController extends Controller
                 Rule::exists('products', 'id')->where('is_active', true),
                 Rule::unique('event_products')->where('event_id', $event->id),
             ],
-            'selling_price' => ['required', 'integer', 'min:0'],
+            'base_price' => ['required', 'integer', 'min:0'],
             'opening_stock' => ['required', 'integer', 'min:0'],
             'min_stock' => ['nullable', 'integer', 'min:0'],
         ], ['product_id.unique' => 'Produk ini sudah dialokasikan ke kegiatan.']);
@@ -37,7 +37,7 @@ class EventProductController extends Controller
         DB::transaction(function () use ($event, $data, $request) {
             $ep = $event->eventProducts()->create([
                 'product_id' => $data['product_id'],
-                'selling_price' => $data['selling_price'],
+                'base_price' => $data['base_price'],   // harga jual dihitung otomatis + up harga kegiatan
                 'min_stock' => $data['min_stock'] ?? 0,
                 'is_active' => true,
             ]);
@@ -56,15 +56,15 @@ class EventProductController extends Controller
         $this->ensureEditable($event);
 
         $data = $request->validate([
-            'selling_price' => ['required', 'integer', 'min:0'],
+            'base_price' => ['required', 'integer', 'min:0'],
             'min_stock' => ['nullable', 'integer', 'min:0'],
             'opening_stock' => ['nullable', 'integer', 'min:0'],
-        ]);
+        ], [], ['base_price' => 'harga']);
 
         DB::transaction(function () use ($event, $eventProduct, $data, $request) {
             $ep = EventProduct::with('product')->lockForUpdate()->findOrFail($eventProduct->id);
             $ep->fill([
-                'selling_price' => $data['selling_price'],
+                'base_price' => $data['base_price'],
                 'min_stock' => $data['min_stock'] ?? 0,
                 'is_active' => $request->boolean('is_active'),
             ])->save();

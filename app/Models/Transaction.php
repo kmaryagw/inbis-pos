@@ -60,7 +60,7 @@ class Transaction extends Model
     /** Catatan internal boleh diubah admin dan kasir yang ditugaskan pada kegiatannya (bukan pimpinan). */
     public function noteEditableBy(User $user): bool
     {
-        return ! $user->isManager() && ($user->isAdmin() || $user->canViewEvent($this->event));
+        return ! $user->isManager() && ($user->isAdmin() || $user->canViewTransaction($this));
     }
 
     public function voidedBy(): BelongsTo

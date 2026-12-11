@@ -10,6 +10,7 @@ return [
         'admin' => env('SEED_ADMIN_PASSWORD'),
         'kasir1' => env('SEED_CASHIER_PASSWORD'),
         'pimpinan' => env('SEED_MANAGER_PASSWORD'),
+        'kasirkopi' => env('SEED_TENANT_CASHIER_PASSWORD'),
     ],
 
 ];

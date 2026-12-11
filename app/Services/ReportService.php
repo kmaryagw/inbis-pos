@@ -33,7 +33,10 @@ class ReportService
             ->selectRaw('COUNT(*) as count, COALESCE(SUM(total), 0) as amount')
             ->first();
 
-        $units = (int) $this->detailQuery($f)->sum('td.quantity');
+        $detail = $this->detailQuery($f)
+            ->selectRaw('COALESCE(SUM(td.quantity), 0) as units, COALESCE(SUM(td.subtotal - td.base_subtotal), 0) as markup')
+            ->first();
+        $units = (int) $detail->units;
 
         $stock = $this->stockScope($f);
 
@@ -41,6 +44,9 @@ class ReportService
             'count' => (int) $paid->count,
             'revenue' => (int) $paid->revenue,
             'units' => $units,
+            // Pendapatan up harga (selisih harga jual dan harga dasar) & hak pemilik produk
+            'markup' => (int) $detail->markup,
+            'owner_share' => (int) $paid->revenue - (int) $detail->markup,
             'average' => $paid->count ? intdiv((int) $paid->revenue, (int) $paid->count) : 0,
             'void_count' => (int) $void->count,
             'void_amount' => (int) $void->amount,
@@ -103,10 +109,12 @@ class ReportService
             ->groupBy('td.tenant_id', 'tn.code', 'tn.name', 'tn.type', 'tn.unit')
             ->selectRaw('td.tenant_id, tn.code, tn.name, tn.type, tn.unit,
                 COUNT(DISTINCT ep.product_id) as products, COUNT(DISTINCT t.id) as transactions,
-                SUM(td.quantity) as quantity, SUM(td.subtotal) as total')
+                SUM(td.quantity) as quantity, SUM(td.subtotal) as total, SUM(td.base_subtotal) as base_total')
             ->orderByDesc('total')
             ->get()
             ->map(fn ($r) => (object) [
+                'base_total' => (int) $r->base_total,
+                'markup' => (int) $r->total - (int) $r->base_total,
                 'tenant_id' => $r->tenant_id ? (int) $r->tenant_id : null,
                 'code' => $r->code,
                 'name' => $r->name ?? 'Tanpa pemilik',
@@ -142,13 +150,14 @@ class ReportService
         $sales = $this->detailQuery($f)
             ->where('t.event_id', $event->id)
             ->groupBy('td.tenant_id', 'td.event_product_id')
-            ->selectRaw('td.tenant_id, td.event_product_id, SUM(td.quantity) as quantity, SUM(td.subtotal) as total, COUNT(DISTINCT td.unit_price) as prices')
+            ->selectRaw('td.tenant_id, td.event_product_id, SUM(td.quantity) as quantity, SUM(td.subtotal) as total,
+                SUM(td.base_subtotal) as base_total, COUNT(DISTINCT td.unit_price) as prices')
             ->get();
 
         $eventProducts = EventProduct::with('product.tenant')->where('event_id', $event->id)->get()->keyBy('id');
         $stock = $this->stock->summaryForEvent($event->id);
 
-        $makeRow = function (?int $tenantId, EventProduct $ep, int $qty, int $total, bool $multiPrice) use ($stock) {
+        $makeRow = function (?int $tenantId, EventProduct $ep, int $qty, int $total, bool $multiPrice, int $baseTotal = 0) use ($stock) {
             $owner = $ep->product->tenant_id;
             $s = $stock[$ep->id] ?? ['opening' => 0, 'in' => 0, 'sold' => 0, 'out' => 0];
 
@@ -159,9 +168,12 @@ class ReportService
                 'name' => $ep->product->name,
                 'unit' => $ep->product->unit,
                 'price' => $ep->selling_price,
+                'base_price' => $ep->base_price,
                 'multi_price' => $multiPrice,
                 'quantity' => $qty,
                 'total' => $total,
+                'base_total' => $baseTotal,          // hak pemilik
+                'markup' => $total - $baseTotal,     // pendapatan up harga
                 'has_stock' => $tenantId === $owner,
                 'received' => $s['opening'] + $s['in'],
                 'out' => $s['out'],
@@ -172,7 +184,7 @@ class ReportService
         $rows = collect();
         foreach ($sales as $s) {
             $ep = $eventProducts[$s->event_product_id];
-            $rows->push($makeRow($s->tenant_id ? (int) $s->tenant_id : null, $ep, (int) $s->quantity, (int) $s->total, $s->prices > 1));
+            $rows->push($makeRow($s->tenant_id ? (int) $s->tenant_id : null, $ep, (int) $s->quantity, (int) $s->total, $s->prices > 1, (int) $s->base_total));
         }
         // Produk tanpa penjualan (atau yang pemiliknya kini berbeda) tetap tampil untuk pemilik saat ini
         foreach ($eventProducts as $ep) {
@@ -194,6 +206,8 @@ class ReportService
                 'products' => $items->count(),
                 'quantity' => $items->sum('quantity'),
                 'total' => $items->sum('total'),
+                'base_total' => $items->sum('base_total'),
+                'markup' => $items->sum('markup'),
                 'available' => $items->where('has_stock', true)->sum('available'),
             ])
             // Urut: pendapatan terbesar dulu, "Tanpa pemilik" paling akhir
@@ -204,6 +218,8 @@ class ReportService
             'groups' => $groups,
             'quantity' => $groups->sum('quantity'),
             'total' => $groups->sum('total'),
+            'base_total' => $groups->sum('base_total'),
+            'markup' => $groups->sum('markup'),
         ];
     }
 

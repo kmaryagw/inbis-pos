@@ -52,7 +52,7 @@ class TenantController extends Controller
             ->where('t.status', Transaction::PAID)
             ->groupBy('e.id', 'e.code', 'e.name', 'e.status', 'e.start_date', 'e.end_date')
             ->selectRaw('e.id, e.code, e.name, e.status, e.start_date, e.end_date,
-                COUNT(DISTINCT t.id) as transactions, SUM(td.quantity) as quantity, SUM(td.subtotal) as total')
+                COUNT(DISTINCT t.id) as transactions, SUM(td.quantity) as quantity, SUM(td.subtotal) as total, SUM(td.base_subtotal) as base_total')
             ->orderByDesc('e.start_date')
             ->get();
 
