@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\TenantController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\EventReportController;
+use App\Http\Controllers\PayoutController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
@@ -66,6 +67,16 @@ Route::middleware(['auth', 'role'])->group(function () {
         Route::get('/dashboard', [ReportController::class, 'dashboard'])->name('dashboard');
         Route::get('/laporan', [ReportController::class, 'index'])->name('reports.index');
         Route::get('/laporan/ekspor', [ReportController::class, 'export'])->name('reports.export');
+
+        // Pembayaran hasil penjualan ke tenant/dosen (pimpinan hanya melihat)
+        Route::get('/pembayaran-tenant', [PayoutController::class, 'index'])->name('payouts.index');
+        Route::get('/pembayaran-tenant/kegiatan/{event}/tenant/{tenant}', [PayoutController::class, 'show'])->name('payouts.show');
+        Route::get('/pembayaran-tenant/{payout}/bukti', [PayoutController::class, 'receipt'])->name('payouts.receipt');
+        Route::get('/pembayaran-tenant/{payout}/file-bukti', [PayoutController::class, 'proof'])->name('payouts.proof');
+        Route::middleware('role:admin')->group(function () {
+            Route::post('/pembayaran-tenant/kegiatan/{event}/tenant/{tenant}', [PayoutController::class, 'store'])->name('payouts.store');
+            Route::post('/pembayaran-tenant/{payout}/batal', [PayoutController::class, 'cancel'])->name('payouts.cancel');
+        });
     });
 
     // Administrasi

@@ -81,6 +81,8 @@ class EventReportController extends Controller
             'payments' => $this->reports->paymentRecap($filters),
             'daily' => $this->reports->dailySales($filters),
             'detail' => $this->reports->eventTenantDetail($event, $filters),
+            'payoutStatus' => $request->user()->isCashier() ? null
+                : app(\App\Services\PayoutService::class)->balances($event->id)->keyBy(fn ($b) => $b->tenant->id),
         ]);
     }
 

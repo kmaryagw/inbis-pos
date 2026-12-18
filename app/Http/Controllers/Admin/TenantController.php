@@ -56,7 +56,9 @@ class TenantController extends Controller
             ->orderByDesc('e.start_date')
             ->get();
 
-        return view('admin.tenants.show', compact('tenant', 'products', 'sales'));
+        $payouts = app(\App\Services\PayoutService::class)->balances(tenantId: $tenant->id)->keyBy(fn ($b) => $b->event->id);
+
+        return view('admin.tenants.show', compact('tenant', 'products', 'sales', 'payouts'));
     }
 
     public function edit(Tenant $tenant)

@@ -73,7 +73,7 @@
     <div class="card-header bg-transparent fw-semibold">Rekap per tenant / dosen</div>
     <div class="table-responsive">
         <table class="table table-hover mb-0 align-middle">
-            <thead><tr><th>Tenant / Dosen</th><th class="text-end">Produk</th><th class="text-end">Qty terjual</th><th class="text-end">Sisa stok</th><th class="text-end">Total penjualan</th>@if ($showMarkup)<th class="text-end">Hak tenant</th><th class="text-end">Up harga</th>@endif<th class="text-end">Porsi</th><th class="no-print"></th></tr></thead>
+            <thead><tr><th>Tenant / Dosen</th><th class="text-end">Produk</th><th class="text-end">Qty terjual</th><th class="text-end">Sisa stok</th><th class="text-end">Total penjualan</th>@if ($showMarkup)<th class="text-end">Hak tenant</th><th class="text-end">Up harga</th>@endif<th class="text-end">Porsi</th>@if ($payoutStatus)<th>Pembayaran</th>@endif<th class="no-print"></th></tr></thead>
             <tbody>
             @php($grand = max(1, $detail->total))
             @forelse ($detail->groups as $g)
@@ -93,6 +93,16 @@
                     <td class="text-end num fw-semibold">{{ rupiah($g->total) }}</td>
                     @if ($showMarkup)<td class="text-end num">{{ rupiah($g->base_total) }}</td><td class="text-end num">{{ rupiah($g->markup) }}</td>@endif
                     <td class="text-end num">{{ round($g->total / $grand * 100, 1) }}%</td>
+                    @if ($payoutStatus)
+                        <td>
+                            @if ($g->tenant && ($pb = $payoutStatus->get($g->tenant->id)))
+                                <a href="{{ route('payouts.show', [$event, $g->tenant]) }}" class="badge {{ $pb->badge }} text-decoration-none">{{ $pb->status_label }}</a>
+                                @if ($pb->remaining > 0 && $pb->paid > 0)<div class="small text-muted num">sisa {{ rupiah($pb->remaining) }}</div>@endif
+                            @else
+                                <span class="text-muted small">—</span>
+                            @endif
+                        </td>
+                    @endif
                     <td class="text-end no-print">
                         @if ($g->tenant)
                             <div class="btn-group btn-group-sm" role="group" aria-label="Rekap {{ $g->tenant->name }}">
@@ -103,7 +113,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="{{ $showMarkup ? 9 : 7 }}" class="text-center text-muted py-4">Belum ada produk dialokasikan ke kegiatan ini.</td></tr>
+                <tr><td colspan="{{ ($showMarkup ? 9 : 7) + ($payoutStatus ? 1 : 0) }}" class="text-center text-muted py-4">Belum ada produk dialokasikan ke kegiatan ini.</td></tr>
             @endforelse
             </tbody>
             @if ($detail->groups->isNotEmpty())
@@ -113,7 +123,7 @@
                     <td class="text-end num">{{ number_format($detail->groups->sum('available'), 0, ',', '.') }}</td>
                     <td class="text-end num">{{ rupiah($detail->total) }}</td>
                     @if ($showMarkup)<td class="text-end num">{{ rupiah($detail->base_total) }}</td><td class="text-end num">{{ rupiah($detail->markup) }}</td>@endif
-                    <td></td><td class="no-print"></td>
+                    <td></td>@if ($payoutStatus)<td></td>@endif<td class="no-print"></td>
                 </tr></tfoot>
             @endif
         </table>

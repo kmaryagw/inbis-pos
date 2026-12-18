@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\PayoutService;
 use App\Services\VoidService;
 use App\Support\ReportFilters;
 use Illuminate\Http\Request;
@@ -63,12 +64,22 @@ class TransactionController extends Controller
     }
 
     /** TR-17 / BR-11: pembatalan oleh administrator dengan alasan. */
-    public function void(Request $request, Transaction $transaction, VoidService $voids)
+    public function void(Request $request, Transaction $transaction, VoidService $voids, PayoutService $payouts)
     {
         $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:200']], [], ['reason' => 'alasan pembatalan']);
 
         $voids->void($transaction, $request->user(), $data['reason']);
 
-        return redirect()->route('transactions.show', $transaction)->with('success', 'Transaksi dibatalkan dan stok dikembalikan.');
+        $redirect = redirect()->route('transactions.show', $transaction)->with('success', 'Transaksi dibatalkan dan stok dikembalikan.');
+
+        // Hak tenant berkurang; bila sudah dibayar penuh, pembayarannya kini melebihi hak
+        $tenantIds = $transaction->details()->whereNotNull('tenant_id')->distinct()->pluck('tenant_id')->map(fn ($id) => (int) $id)->all();
+        $overpaid = $payouts->overpaid($transaction->event, $tenantIds);
+        if ($overpaid->isNotEmpty()) {
+            $redirect->with('warning', 'Perhatian: pembayaran ke '.$overpaid->map(fn ($b) => $b->tenant->name.' (lebih '.rupiah(-$b->remaining).')')->join(', ')
+                .' kini melebihi haknya karena transaksi ini dibatalkan. Cek menu Pembayaran tenant.');
+        }
+
+        return $redirect;
     }
 }

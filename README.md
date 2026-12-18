@@ -55,6 +55,11 @@ php artisan test
   yang belum memiliki pemilik ikut dicatat ke pemilik baru saat pemilik ditetapkan.
 - **Kode otomatis**: produk `PRD-00001` dan tenant/dosen `TNT-0001` dibuat dari ID, tidak dapat diubah.
 - **Harga berubah** saat kasir sedang melayani: server menolak bila total berbeda dari yang dilihat kasir.
+- **Up harga per kegiatan** (persen + pembulatan ke atas Rp100/500/1.000): harga yang diinput = harga dasar
+  (hak tenant/dosen), harga jual di kasir dihitung otomatis. Harga dasar ikut di-snapshot pada transaksi,
+  sehingga perubahan up harga tidak mengubah transaksi lama.
+- **Pembayaran tenant**: hak = jumlah harga dasar dari transaksi berhasil; pembayaran boleh dicicil,
+  dibatalkan dengan alasan (tidak dihapus), dan dikunci per kegiatan agar tidak terbayar ganda.
 - Uang disimpan sebagai bilangan bulat rupiah. Zona waktu default `Asia/Makassar` (WITA).
 
 ## Status pengembangan
@@ -69,16 +74,18 @@ php artisan test
 - [x] Tenant/dosen — pengelolaan tenant/dosen, kepemilikan produk (massal), laporan detail per kegiatan
       dengan rekap per tenant/dosen, rekap cetak per tenant (bukti serah terima), ekspor XLSX per kegiatan
 - [x] Kasir tenant — kasir terikat tenant/dosen, pengajuan produk & stok oleh kasir tenant, menu Validasi admin
+- [x] Up harga & pembulatan per kegiatan, pemisahan hak tenant dan pendapatan up harga di laporan
+- [x] Pembayaran tenant — status belum/sebagian/lunas/lebih bayar, cicilan, bukti pembayaran cetak; menu samping (sidebar)
 - [ ] Pengembangan — cetak langsung dari HP (RawBT/Web Bluetooth), barcode, diskon, PWA, mode offline
 
 ## Role
 
 | Role | Akses |
 |---|---|
-| Administrator | Semua menu, termasuk pembatalan transaksi |
+| Administrator | Semua menu, termasuk pembatalan transaksi dan pencatatan pembayaran tenant |
 | Kasir umum (super kasir) | Menjual semua produk; riwayat semua transaksi & laporan per kegiatan pada kegiatan yang ditugaskan |
 | Kasir tenant/dosen | Hanya menjual produk tenant/dosen-nya; riwayat transaksi buatannya sendiri; rekap tenant-nya; mengajukan produk baru & tambah stok (berlaku setelah divalidasi admin) |
-| Pengelola/Pimpinan | Dashboard, laporan, ekspor, riwayat transaksi (hanya-baca) |
+| Pengelola/Pimpinan | Dashboard, laporan, ekspor, riwayat transaksi, status pembayaran tenant (hanya-baca) |
 
 ## Cetak struk (printer iWare X583, 58 mm)
 

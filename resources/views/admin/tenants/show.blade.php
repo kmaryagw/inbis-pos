@@ -54,6 +54,8 @@
             <div class="col-6"><div class="card h-100"><div class="card-body">
                 <div class="stat-label">Hak tenant (total)</div><div class="stat-value num">{{ rupiah((int) $sales->sum('base_total')) }}</div>
                 @if ($sales->sum('total') != $sales->sum('base_total'))<div class="small text-muted">Penjualan {{ rupiah((int) $sales->sum('total')) }}</div>@endif
+                @php($unpaid = $payouts->sum(fn ($b) => max(0, $b->remaining)))
+                <div class="small {{ $unpaid > 0 ? 'text-danger' : 'text-success' }}">{{ $unpaid > 0 ? 'Belum dibayar '.rupiah($unpaid) : 'Semua sudah dibayar' }}</div>
             </div></div></div>
         </div>
     </div>
@@ -63,7 +65,7 @@
     <div class="card-header bg-transparent fw-semibold">Rekap penjualan per kegiatan</div>
     <div class="table-responsive">
         <table class="table table-hover mb-0">
-            <thead><tr><th>Kegiatan</th><th>Status</th><th class="text-end">Transaksi</th><th class="text-end">Qty terjual</th><th class="text-end">Total penjualan</th><th class="text-end">Hak tenant</th><th></th></tr></thead>
+            <thead><tr><th>Kegiatan</th><th>Status</th><th class="text-end">Transaksi</th><th class="text-end">Qty terjual</th><th class="text-end">Total penjualan</th><th class="text-end">Hak tenant</th><th>Pembayaran</th><th></th></tr></thead>
             <tbody>
             @forelse ($sales as $s)
                 @php($ev = (new \App\Models\Event)->forceFill(['status' => $s->status]))
@@ -77,6 +79,12 @@
                     <td class="text-end num">{{ $s->quantity }}</td>
                     <td class="text-end num">{{ rupiah((int) $s->total) }}</td>
                     <td class="text-end num fw-semibold">{{ rupiah((int) $s->base_total) }}</td>
+                    <td>
+                        @if ($pb = $payouts->get($s->id))
+                            <a href="{{ route('payouts.show', [$s->id, $tenant]) }}" class="badge {{ $pb->badge }} text-decoration-none">{{ $pb->status_label }}</a>
+                            @if ($pb->remaining > 0 && $pb->paid > 0)<div class="small text-muted num">sisa {{ rupiah($pb->remaining) }}</div>@endif
+                        @endif
+                    </td>
                     <td class="text-end text-nowrap">
                         <div class="btn-group btn-group-sm">
                             <a href="{{ route('reports.events.tenant', [$s->id, $tenant]) }}" class="btn btn-outline-secondary"><i class="bi bi-printer me-1"></i>Rekap lengkap</a>
@@ -85,7 +93,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="7" class="text-center text-muted py-4">Belum ada penjualan.</td></tr>
+                <tr><td colspan="8" class="text-center text-muted py-4">Belum ada penjualan.</td></tr>
             @endforelse
             </tbody>
         </table>
