@@ -7,7 +7,7 @@
     <title>Masuk · INBIS POS</title>
     <link rel="stylesheet" href="{{ asset('vendor/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <link rel="stylesheet" href="{{ asset_v('css/app.css') }}">
 </head>
 <body class="d-flex align-items-center min-vh-100" style="background: var(--inbis-navy)">
 <main class="container" style="max-width: 400px">

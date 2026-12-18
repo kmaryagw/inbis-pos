@@ -70,7 +70,7 @@
     <a href="#" onclick="if (window.opener) { window.close(); } else { history.back(); } return false;">Tutup</a>
 </div>
 
-<script src="{{ asset('js/printer.js') }}"></script>
+<script src="{{ asset_v('js/printer.js') }}"></script>
 <script>
     // Di Android dengan pengaturan RawBT, tombol RawBT menjadi aksi utama
     if (InbisPrinter.get().mode === 'rawbt') {

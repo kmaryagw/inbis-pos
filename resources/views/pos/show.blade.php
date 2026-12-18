@@ -8,10 +8,10 @@
     <title>Kasir · {{ $event->name }}</title>
     <link rel="stylesheet" href="{{ asset('vendor/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pos.css') }}">
-    <script src="{{ asset('js/printer.js') }}"></script>
-    <script src="{{ asset('js/pos.js') }}"></script>
+    <link rel="stylesheet" href="{{ asset_v('css/app.css') }}">
+    <link rel="stylesheet" href="{{ asset_v('css/pos.css') }}">
+    <script src="{{ asset_v('js/printer.js') }}"></script>
+    <script src="{{ asset_v('js/pos.js') }}"></script>
     <script defer src="{{ asset('vendor/alpine.min.js') }}"></script>
 </head>
 <body class="pos">

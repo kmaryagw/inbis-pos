@@ -8,7 +8,7 @@
     <title>@yield('title', 'INBIS POS') · INBIS POS</title>
     <link rel="stylesheet" href="{{ asset('vendor/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <link rel="stylesheet" href="{{ asset_v('css/app.css') }}">
     @stack('head')
 </head>
 <body>

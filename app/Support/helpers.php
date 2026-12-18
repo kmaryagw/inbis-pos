@@ -33,3 +33,16 @@ if (! function_exists('terbilang')) {
         return ($amount < 0 ? 'minus ' : '').$text.($withCurrency ? ' rupiah' : '');
     }
 }
+
+if (! function_exists('asset_v')) {
+    /**
+     * URL aset dengan versi = waktu file diubah (app.css?v=1734500000), agar browser/cache hosting
+     * selalu mengambil CSS/JS terbaru setelah git pull tanpa perlu hapus cache manual.
+     */
+    function asset_v(string $path): string
+    {
+        $file = public_path($path);
+
+        return asset($path).(is_file($file) ? '?v='.filemtime($file) : '');
+    }
+}
